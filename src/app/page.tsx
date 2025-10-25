@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   AlertTriangle,
   Battery,
+  CheckCircle,
   Info,
   Power,
   Sun,
@@ -58,30 +59,41 @@ export default function Page() {
   const [isLive, setIsLive] = useState(false);
   
   useEffect(() => {
+    let isMounted = true;
+    
     const getMetrics = async () => {
       const sensorData = generateMockSensorData();
-      setCurrentSensorData(sensorData);
-      
-      setIsLive(false); // Reset live status before new fetch
-      setLoading(true);
+      if (isMounted) {
+        setCurrentSensorData(sensorData);
+        setIsLive(false); // Reset live status before new fetch
+        setLoading(true);
+      }
 
       if (!isApiKeySet) {
-        setMetrics(initialMetrics);
-        setLoading(false);
+        if (isMounted) {
+          setMetrics(initialMetrics);
+          setLoading(false);
+        }
         return;
       }
       
       try {
         const result = await deriveMetrics(sensorData);
-        setMetrics(result);
-        setIsLive(true); // Set live status on successful fetch
+        if (isMounted) {
+          setMetrics(result);
+          setIsLive(true); // Set live status on successful fetch
+        }
       } catch (e: any) {
         console.error(e);
-        // Fallback to initial metrics on error
-        setMetrics(initialMetrics);
-        setIsLive(false);
+        if (isMounted) {
+          // Fallback to initial metrics on error
+          setMetrics(initialMetrics);
+          setIsLive(false);
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) {
+          setLoading(false);
+        }
       }
     };
 
@@ -89,7 +101,10 @@ export default function Page() {
     
     const interval = setInterval(getMetrics, 3000); // Refresh every 3 seconds
 
-    return () => clearInterval(interval); // Cleanup on unmount
+    return () => {
+      isMounted = false;
+      clearInterval(interval); // Cleanup on unmount
+    };
     
   }, []);
 
@@ -220,7 +235,7 @@ export default function Page() {
          <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="text-destructive" />
+              <AlertTriangle className="text-yellow-500" />
               Predictive Maintenance
             </CardTitle>
           </CardHeader>
@@ -252,7 +267,11 @@ export default function Page() {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-muted-foreground">No maintenance alerts at this time.</p>
+              <div className="flex flex-col items-center justify-center text-center p-6 bg-background rounded-lg border-2 border-dashed">
+                <CheckCircle className="h-10 w-10 text-green-500 mb-2" />
+                <p className="text-sm font-semibold">System Nominal</p>
+                <p className="text-xs text-muted-foreground">All systems are operating correctly.</p>
+              </div>
             )}
           </CardContent>
         </Card>

@@ -2,7 +2,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CheckCircle } from 'lucide-react';
 
 export default function AlertsPage() {
   const alerts = [
@@ -44,30 +44,47 @@ export default function AlertsPage() {
     },
   ];
 
+  const hasAlerts = alerts.length > 0;
+
   return (
     <div className="flex flex-col gap-8">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><AlertTriangle /> Alerts</CardTitle>
-          <CardDescription>Critical events and warnings from your microgrid are listed here.</CardDescription>
+          <CardTitle className="flex items-center gap-2">
+            {hasAlerts ? <AlertTriangle className="text-yellow-500" /> : <CheckCircle className="text-green-500" />}
+            Alerts
+          </CardTitle>
+          <CardDescription>
+            {hasAlerts
+              ? 'Critical events and warnings from your microgrid are listed here.'
+              : 'No active alerts. All systems are operating nominally.'}
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {alerts.map((alert) => (
-            <Card key={alert.id} className="flex items-center justify-between p-4">
-              <div className="flex items-center gap-4">
-                <AlertTriangle className="h-6 w-6 text-yellow-500" />
-                <div>
-                  <p className="font-bold">{alert.title}</p>
-                  <p className="text-sm text-muted-foreground">{alert.description}</p>
-                  <p className="text-xs text-muted-foreground">{alert.timestamp}</p>
+          {hasAlerts ? (
+            alerts.map((alert) => (
+              <Card key={alert.id} className="flex items-center justify-between p-4">
+                <div className="flex items-center gap-4">
+                  <AlertTriangle className="h-6 w-6 text-yellow-500" />
+                  <div>
+                    <p className="font-bold">{alert.title}</p>
+                    <p className="text-sm text-muted-foreground">{alert.description}</p>
+                    <p className="text-xs text-muted-foreground">{alert.timestamp}</p>
+                  </div>
                 </div>
+                <div className="flex items-center gap-4">
+                  <Badge variant="destructive">warning</Badge>
+                  <Button variant="outline">Acknowledge</Button>
+                </div>
+              </Card>
+            ))
+          ) : (
+             <div className="flex flex-col items-center justify-center text-center p-10 bg-background rounded-lg border-2 border-dashed">
+                <CheckCircle className="h-12 w-12 text-green-500 mb-4" />
+                <p className="text-lg font-semibold">System Nominal</p>
+                <p className="text-sm text-muted-foreground">There are no active alerts to display at this time.</p>
               </div>
-              <div className="flex items-center gap-4">
-                <Badge variant="destructive">warning</Badge>
-                <Button variant="outline">Acknowledge</Button>
-              </div>
-            </Card>
-          ))}
+          )}
         </CardContent>
       </Card>
     </div>
