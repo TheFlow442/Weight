@@ -17,20 +17,20 @@ import { generateReportSummary, GenerateReportSummaryOutput } from '@/ai/flows/g
 import { Skeleton } from '@/components/ui/skeleton';
 
 const dailyGenerationLoadsData = [
-  { day: 'D1', communityA: 0.7, communityB: 0.8, communityC: 0.6, generation: 1.2 },
-  { day: 'D2', communityA: 0.64, communityB: 0.93, communityC: 0.64, generation: 1.43 },
-  { day: 'D3', communityA: 0.8, communityB: 0.85, communityC: 0.7, generation: 1.5 },
-  { day: 'D4', communityA: 0.75, communityB: 0.7, communityC: 0.6, generation: 1.3 },
-  { day: 'D5', communityA: 0.9, communityB: 0.95, communityC: 0.8, generation: 1.6 },
-  { day: 'D6', communityA: 0.85, communityB: 0.9, communityC: 0.75, generation: 1.55 },
-  { day: 'D7', communityA: 0.8, communityB: 0.82, communityC: 0.7, generation: 1.5 },
-  { day: 'D8', communityA: 1.1, communityB: 1.0, communityC: 0.9, generation: 1.1 },
-  { day: 'D9', communityA: 1.0, communityB: 1.05, communityC: 0.95, generation: 1.2 },
-  { day: 'D10', communityA: 1.1, communityB: 1.1, communityC: 0.9, generation: 1.3 },
-  { day: 'D11', communityA: 1.2, communityB: 1.0, communityC: 0.8, generation: 1.1 },
-  { day: 'D12', communityA: 0.9, communityB: 0.8, communityC: 0.7, generation: 0.9 },
-  { day: 'D13', communityA: 1.0, communityB: 0.9, communityC: 0.8, generation: 1.2 },
-  { day: 'D14', communityA: 1.1, communityB: 1.0, communityC: 0.9, generation: 1.4 },
+  { day: 'D1', communityA: 0.8, communityB: 0.9, communityC: 0.7, generation: 2.5 },
+  { day: 'D2', communityA: 0.7, communityB: 1.0, communityC: 0.8, generation: 2.8 },
+  { day: 'D3', communityA: 0.9, communityB: 0.8, communityC: 0.9, generation: 3.0 },
+  { day: 'D4', communityA: 0.6, communityB: 0.7, communityC: 0.5, generation: 2.1 },
+  { day: 'D5', communityA: 1.0, communityB: 1.1, communityC: 0.9, generation: 3.2 },
+  { day: 'D6', communityA: 1.1, communityB: 1.2, communityC: 1.0, generation: 3.5 },
+  { day: 'D7', communityA: 0.9, communityB: 1.0, communityC: 0.8, generation: 2.9 },
+  { day: 'D8', communityA: 1.2, communityB: 1.1, communityC: 1.0, generation: 3.4 },
+  { day: 'D9', communityA: 1.0, communityB: 0.9, communityC: 0.8, generation: 2.8 },
+  { day: 'D10', communityA: 1.3, communityB: 1.2, communityC: 1.1, generation: 3.8 },
+  { day: 'D11', communityA: 1.1, communityB: 1.0, communityC: 0.9, generation: 3.1 },
+  { day: 'D12', communityA: 0.8, communityB: 0.7, communityC: 0.6, generation: 2.2 },
+  { day: 'D13', communityA: 0.9, communityB: 0.8, communityC: 0.7, generation: 2.6 },
+  { day: 'D14', communityA: 1.2, communityB: 1.1, communityC: 1.0, generation: 3.5 },
 ];
 
 // This is a server-side check that gets passed to the client
@@ -62,7 +62,7 @@ export default function ReportsPage() {
   };
 
   const handleExport = () => {
-    const headers = ["Day", "Community A", "Community B", "Community C", "Generation (kWh)"];
+    const headers = ["Day", "Community A (kWh)", "Community B (kWh)", "Community C (kWh)", "Generation (kWh)"];
     const csvRows = [
       headers.join(','),
       ...dailyGenerationLoadsData.map(row => 
@@ -128,14 +128,17 @@ export default function ReportsPage() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Daily Generation & Loads (14 days)</CardTitle>
+          <div>
+            <CardTitle>Daily Generation & Loads (14 days)</CardTitle>
+            <CardDescription>All values are in MWh.</CardDescription>
+          </div>
           <Button variant="outline" onClick={handleExport}>
             <Upload className="mr-2 h-4 w-4" />
             Export CSV
           </Button>
         </CardHeader>
         <CardContent className="h-[400px]">
-          <DailyGenerationLoadsChart />
+          <DailyGenerationLoadsChart data={dailyGenerationLoadsData} />
         </CardContent>
       </Card>
     </div>
