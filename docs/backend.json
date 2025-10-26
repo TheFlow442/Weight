@@ -32,10 +32,6 @@
       "type": "object",
       "description": "Represents data received from an ESP32 device.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Esp32Data entry."
-        },
         "userId": {
           "type": "string",
           "description": "Reference to the User who owns this data. (Relationship: User 1:N Esp32Data)"
@@ -45,16 +41,30 @@
           "description": "Timestamp of when the data was received.",
           "format": "date-time"
         },
-        "sensorValue": {
+        "voltage": {
           "type": "number",
-          "description": "The sensor reading from the ESP32 device."
+          "description": "The voltage reading from the sensor."
+        },
+        "current": {
+          "type": "number",
+          "description": "The current reading from the sensor."
+        },
+        "temperature": {
+          "type": "number",
+          "description": "The temperature reading from the sensor."
+        },
+        "ldr": {
+          "type": "number",
+          "description": "The light dependent resistor reading."
         }
       },
       "required": [
-        "id",
         "userId",
         "timestamp",
-        "sensorValue"
+        "voltage",
+        "current",
+        "temperature",
+        "ldr"
       ]
     }
   },
@@ -106,3 +116,5 @@
     "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability. User data is stored under `/users/{userId}`.  ESP32 data is stored under `/users/{userId}/esp32_data/{esp32DataId}`. This structure maintains a clear ownership model.  Authorization independence is achieved because access to the `esp32_data` subcollection is solely dependent on the `userId` in the path, eliminating the need for `get()` calls to parent documents.  This approach fully supports the required QAPs, making list operations secure and efficient, as access control can be enforced directly on the path."
   }
 }
+
+    

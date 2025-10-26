@@ -1,4 +1,7 @@
 
+'use client';
+
+import { useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -17,34 +20,77 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CommunityConsumptionGenerationChart } from '@/components/dashboard/community-consumption-generation-chart';
-import { Users, Zap, User, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Users, Zap, User, AlertTriangle, ArrowRight, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-
-const communityNodes = [
-  { id: 'NODE-C01', status: 'online', load: 1.0, household: 'Anderson' },
-  { id: 'NODE-C02', status: 'online', load: 0.9, household: 'Thomas' },
-  { id: 'NODE-C03', status: 'online', load: 1.1, household: 'Jackson' },
-  { id: 'NODE-C04', status: 'offline', load: 0.0, household: 'White' },
-  { id: 'NODE-C05', status: 'online', load: 1.2, household: 'Harris' },
-];
+import { useUser, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const communityAlerts = [
     { id: 'alert-c5', title: 'Frequency Fluctuation', timestamp: '9:05 AM', level: 'warning' },
     { id: 'alert-c6', title: 'NODE-C04 Offline', timestamp: '8:45 AM', level: 'destructive' },
 ];
 
-const chartData = [
-    { day: '1', consumption: 28, generation: 29 },
-    { day: '2', consumption: 30, generation: 28 },
-    { day: '3', consumption: 32, generation: 36 },
-    { day: '4', consumption: 29, generation: 34 },
-    { day: '5', consumption: 34, generation: 39 },
-    { day: '6', consumption: 36, generation: 35 },
-    { day: '7', consumption: 31, generation: 38 },
-];
-
 export default function CommunityCPage() {
+  const { user, firestore } = useUser();
+
+  const espDataQuery = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return query(
+      collection(firestore, 'users', user.uid, 'esp32_data'),
+      orderBy('timestamp', 'desc')
+    );
+  }, [user, firestore]);
+
+  const { data: espData, isLoading } = useCollection(espDataQuery);
+
+  const latestData = espData?.[0];
+
+  const communityNodes = useMemo(() => {
+    if (!latestData) {
+      return [
+        { id: 'NODE-C01', status: 'offline', load: 0.0, household: 'Anderson' },
+        { id: 'NODE-C02', status: 'offline', load: 0.0, household: 'Thomas' },
+        { id: 'NODE-C03', status: 'offline', load: 0.0, household: 'Jackson' },
+        { id: 'NODE-C04', status: 'offline', load: 0.0, household: 'White' },
+        { id: 'NODE-C05', status: 'offline', load: 0.0, household: 'Harris' },
+      ];
+    }
+    const totalLoad = latestData.current * latestData.voltage / 1000; // in kW
+    return [
+      { id: 'NODE-C01', status: 'online', load: totalLoad * 0.20, household: 'Anderson' },
+      { id: 'NODE-C02', status: 'online', load: totalLoad * 0.18, household: 'Thomas' },
+      { id: 'NODE-C03', status: 'online', load: totalLoad * 0.22, household: 'Jackson' },
+      { id: 'NODE-C04', status: 'offline', load: 0.0, household: 'White' },
+      { id: 'NODE-C05', status: 'online', load: 0.24, household: 'Harris' },
+    ];
+  }, [latestData]);
+
+  const chartData = useMemo(() => {
+    if (!espData) return [];
+    const dailyData = espData.reduce((acc, doc) => {
+        if (!doc.timestamp) return acc;
+        const date = new Date(doc.timestamp.seconds * 1000).toLocaleDateString();
+        const power = (doc.voltage * doc.current) / 1000;
+        
+        if (!acc[date]) {
+            acc[date] = { consumption: 0, generation: 0, count: 0 };
+        }
+        acc[date].consumption += power;
+        acc[date].generation += (doc.ldr / 1023) * 5.2;
+        acc[date].count++;
+        
+        return acc;
+    }, {} as Record<string, { consumption: number; generation: number; count: number }>);
+
+    return Object.entries(dailyData).map(([day, values]) => ({
+        day: new Date(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        consumption: values.consumption / values.count,
+        generation: values.generation / values.count,
+    })).reverse();
+  }, [espData]);
+
   const totalConsumption = communityNodes.reduce((acc, node) => acc + node.load, 0);
   const onlineNodes = communityNodes.filter(node => node.status === 'online').length;
 
@@ -69,7 +115,7 @@ export default function CommunityCPage() {
                 <Zap className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-                <div className="text-2xl font-bold">{totalConsumption.toFixed(2)} kW</div>
+                {isLoading ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{totalConsumption.toFixed(2)} kW</div>}
                 <p className="text-xs text-muted-foreground">Live from all online nodes</p>
             </CardContent>
         </Card>
@@ -79,18 +125,18 @@ export default function CommunityCPage() {
                 <User className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-                <div className="text-2xl font-bold">{onlineNodes} / {communityNodes.length}</div>
+                {isLoading ? <Skeleton className="h-8 w-20" /> : <div className="text-2xl font-bold">{onlineNodes} / {communityNodes.length}</div>}
                 <p className="text-xs text-muted-foreground">Online right now</p>
             </CardContent>
         </Card>
         <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium">Peak Load (Today)</CardTitle>
-                <Zap className="h-4 w-4 text-muted-foreground" />
+                <CardTitle className="text-sm font-medium">Solar Irradiance</CardTitle>
+                <Sun className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-                <div className="text-2xl font-bold">4.9 kW</div>
-                 <p className="text-xs text-muted-foreground">at 11:30 AM</p>
+                {isLoading || !latestData ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{(latestData.ldr / 1023 * 1000).toFixed(0)} <span className='text-lg'>W/m²</span></div>}
+                 <p className="text-xs text-muted-foreground">Based on LDR sensor</p>
             </CardContent>
         </Card>
       </div>
@@ -115,7 +161,14 @@ export default function CommunityCPage() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {communityNodes.map((node) => (
+                    {isLoading ? Array.from({length: 5}).map((_, i) => (
+                        <TableRow key={i}>
+                            <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                            <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                            <TableCell><Skeleton className="h-6 w-16" /></TableCell>
+                            <TableCell className="text-right"><Skeleton className="h-5 w-12 ml-auto" /></TableCell>
+                        </TableRow>
+                    )) : communityNodes.map((node) => (
                     <TableRow key={node.id}>
                         <TableCell className="font-medium">{node.id}</TableCell>
                         <TableCell>{node.household}</TableCell>
@@ -172,9 +225,11 @@ export default function CommunityCPage() {
             </CardDescription>
         </CardHeader>
         <CardContent className="h-[400px]">
-            <CommunityConsumptionGenerationChart data={chartData} />
+            {isLoading && chartData.length === 0 ? <div className="flex items-center justify-center h-full"><p className="text-muted-foreground">Waiting for data...</p></div> : <CommunityConsumptionGenerationChart data={chartData} />}
         </CardContent>
     </Card>
     </div>
   );
 }
+
+    
