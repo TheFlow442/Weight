@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -25,10 +24,10 @@ import { SolarGenerationChart } from '@/components/dashboard/solar-generation-ch
 import { CommunityDistributionChart } from '@/components/dashboard/community-distribution-chart';
 import { Badge } from '@/components/ui/badge';
 import { BatteryStateChart } from '@/components/dashboard/battery-state-chart';
-import { useUser } from '@/firebase';
+import { useUser, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
-import { DeriveMetricsOutput } from '@/ai/flows/derive-metrics-flow';
-
+import { deriveMetrics, DeriveMetricsInput, DeriveMetricsOutput } from '@/ai/flows/derive-metrics-flow';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 
 interface SensorData {
   voltage: number;
@@ -37,68 +36,61 @@ interface SensorData {
   ldr: number;
 }
 
-const initialMetrics: DeriveMetricsOutput = {
-  power: 1196,
-  batteryHealth: 92,
-  batteryState: 'Charging',
-  timeToFull: '1h 15m',
-  solarIrradiance: 850,
-  maintenanceAlerts: [
-    {
-      id: 'temp-alert-1',
-      title: 'High Temperature Warning',
-      description: 'Battery temperature is reaching upper limits.'
-    }
-  ],
-};
-
-const initialSensorData: SensorData = {
-    voltage: 235.5,
-    current: 5.1,
-    temperature: 32.1,
-    ldr: 870,
-};
-
 export default function Page() {
-  const { user } = useUser();
-  const [metrics, setMetrics] = useState<DeriveMetricsOutput>(initialMetrics);
-  const [sensorData, setSensorData] = useState<SensorData>(initialSensorData);
+  const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
+
+  const [metrics, setMetrics] = useState<DeriveMetricsOutput | null>(null);
+  const [sensorData, setSensorData] = useState<SensorData | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Memoize the query to prevent re-renders
+  const esp32DataQuery = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return query(
+      collection(firestore, `users/${user.uid}/esp32_data`),
+      orderBy('timestamp', 'desc'),
+      limit(1)
+    );
+  }, [user, firestore]);
+
+  const { data: liveData, isLoading: isLiveDataLoading } = useCollection<SensorData>(esp32DataQuery);
+
   useEffect(() => {
-    // This hook now only runs on the client-side after mount to avoid hydration issues
-    // and to simulate live data with placeholders.
-    setLoading(true);
+    const hasData = liveData && liveData.length > 0;
 
-    // Simulate fetching live data by setting placeholders after a short delay
-    const timer = setTimeout(() => {
-        // Generate random but realistic placeholder values
-        const voltage = 230 + Math.random() * 10; // 230-240V
-        const current = 4 + Math.random() * 2; // 4-6A
-        const temperature = 25 + Math.random() * 10; // 25-35°C
-        const ldr = 700 + Math.random() * 300; // 700-1000
-        const power = voltage * current;
+    if (isUserLoading || isLiveDataLoading) {
+      setLoading(true);
+    } else if (hasData) {
+      const latestData = liveData[0];
+      setSensorData(latestData);
+      setLoading(false);
+    } else {
+      // No live data, use placeholders
+      const voltage = 230 + Math.random() * 10;
+      const current = 4 + Math.random() * 2;
+      const temperature = 25 + Math.random() * 10;
+      const ldr = 700 + Math.random() * 300;
+      setSensorData({ voltage, current, temperature, ldr });
+      setLoading(false);
+    }
+  }, [liveData, isLiveDataLoading, isUserLoading]);
 
-        setSensorData({ voltage, current, temperature, ldr });
-        
-        setMetrics({
-            power: power,
-            batteryHealth: 85 + Math.random() * 10,
-            batteryState: current > 0 ? 'Charging' : 'Discharging',
-            timeToFull: `${Math.floor(Math.random() * 2)}h ${Math.floor(Math.random() * 59)}m`,
-            solarIrradiance: (ldr / 1023) * 1000,
-            maintenanceAlerts: Math.random() > 0.5 ? [{
-                id: 'alert-placeholder-1',
-                title: 'Potential Overload',
-                description: 'Current draw is higher than average.'
-            }] : [],
-        });
+  useEffect(() => {
+    if (sensorData) {
+      const input: DeriveMetricsInput = {
+        voltage: sensorData.voltage,
+        current: sensorData.current,
+        temperature: sensorData.temperature,
+        ldr: sensorData.ldr,
+      };
+      
+      deriveMetrics(input)
+        .then(setMetrics)
+        .catch(console.error);
+    }
+  }, [sensorData]);
 
-        setLoading(false);
-    }, 1200);
-
-    return () => clearTimeout(timer);
-  }, []);
 
   return (
     <div className="flex flex-col gap-6">
@@ -137,7 +129,7 @@ export default function Page() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {loading ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData.voltage.toFixed(1)} V</div>}
+            {loading || !sensorData ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData.voltage.toFixed(1)} V</div>}
           </CardContent>
         </Card>
         <Card>
@@ -146,7 +138,7 @@ export default function Page() {
             <Zap className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {loading ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData.current.toFixed(2)} A</div>}
+            {loading || !sensorData ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData.current.toFixed(2)} A</div>}
           </CardContent>
         </Card>
         <Card>
@@ -155,7 +147,7 @@ export default function Page() {
             <Power className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {loading ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.power.toFixed(0)} W</div>}
+            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.power.toFixed(0)} W</div>}
           </CardContent>
         </Card>
         <Card>
@@ -164,7 +156,7 @@ export default function Page() {
             <Thermometer className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-             {loading ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData.temperature.toFixed(1)} °C</div>}
+             {loading || !sensorData ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData.temperature.toFixed(1)} °C</div>}
           </CardContent>
         </Card>
         <Card>
@@ -173,8 +165,8 @@ export default function Page() {
             <Battery className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {loading ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.batteryHealth.toFixed(1)} %</div>}
-            <p className="text-xs text-muted-foreground">{metrics.batteryState}</p>
+            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.batteryHealth.toFixed(1)} %</div>}
+            <p className="text-xs text-muted-foreground">{metrics?.batteryState}</p>
           </CardContent>
         </Card>
         <Card>
@@ -183,8 +175,8 @@ export default function Page() {
             <Info className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {loading ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.timeToFull}</div>}
-            <p className="text-xs text-muted-foreground">{metrics.batteryState === 'Charging' ? 'Charging' : 'Not charging'}</p>
+            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.timeToFull}</div>}
+            <p className="text-xs text-muted-foreground">{metrics?.batteryState === 'Charging' ? 'Charging' : 'Not charging'}</p>
           </CardContent>
         </Card>
         <Card>
@@ -193,7 +185,7 @@ export default function Page() {
             <Sun className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {loading ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.solarIrradiance.toFixed(0)} <span className='text-lg'>W/m²</span></div>}
+            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.solarIrradiance.toFixed(0)} <span className='text-lg'>W/m²</span></div>}
             <p className="text-xs text-muted-foreground">Insolation level</p>
           </CardContent>
         </Card>
@@ -232,7 +224,7 @@ export default function Page() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-             {loading ? (
+             {loading || !metrics ? (
               Array.from({ length: 2 }).map((_, index) => (
                 <div key={index} className="flex items-center justify-between p-3 rounded-lg bg-card border">
                   <div className="flex items-center gap-3">
@@ -271,5 +263,3 @@ export default function Page() {
     </div>
   );
 }
-
-    

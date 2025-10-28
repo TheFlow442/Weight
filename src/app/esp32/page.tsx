@@ -49,7 +49,7 @@ export default function ESP32Page() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><KeyRound /> Step 1: Anonymous Authentication</CardTitle>
           <CardDescription>
-            First, the ESP32 must sign in anonymously to get a temporary ID Token and a unique User ID (`localId`). This token acts as a secure key for sending data and is valid for one hour.
+            First, the ESP32 must sign in anonymously to get a temporary ID Token and a unique User ID ('localId'). This token acts as a secure key for sending data and is valid for one hour.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -60,7 +60,7 @@ export default function ESP32Page() {
           <div className="space-y-2">
             <Label htmlFor="identity-endpoint">Authentication Endpoint URL</Label>
              <Input id="identity-endpoint" value={identityEndpoint} readOnly />
-             <p className="text-sm text-muted-foreground mt-2">Send an empty `POST` request to this URL. The response will contain the `idToken` and `localId` (which you will use as the `userId`).</p>
+             <p className="text-sm text-muted-foreground mt-2">Send an empty 'POST' request to this URL. The response will contain the 'idToken' and 'localId' (which you will use as the 'userId').</p>
           </div>
         </CardContent>
       </Card>
@@ -69,7 +69,7 @@ export default function ESP32Page() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Send /> Step 2: Sending Data to Firestore</CardTitle>
           <CardDescription>
-            Once you have the ID Token, use it to authorize `POST` requests to the Firestore REST API. This is the "database URL" where your sensor readings will be stored.
+            Once you have the ID Token, use it to authorize 'POST' requests to the Firestore REST API. This is the "database URL" where your sensor readings will be stored.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -81,12 +81,12 @@ export default function ESP32Page() {
              <div className="space-y-2">
                 <Label htmlFor="firestore-endpoint">Firestore REST API Endpoint URL</Label>
                 <Input id="firestore-endpoint" value={firestoreEndpoint} readOnly />
-                <p className="text-sm text-muted-foreground">Remember to replace `{'`{userId}`'}` with the `localId` you received in Step 1.</p>
+                <p className="text-sm text-muted-foreground">Remember to replace `{'`{userId}`'}` with the 'localId' you received in Step 1.</p>
             </div>
             <div className="space-y-2">
                 <Label>Example JSON Payload</Label>
                 <CodeBlock language="json" code={payloadExample} />
-                <p className="text-sm text-muted-foreground">This is the structure of the JSON body for your `POST` request. The app uses these values to derive all the metrics on your dashboard.</p>
+                <p className="text-sm text-muted-foreground">This is the structure of the JSON body for your 'POST' request. The app uses these values to derive all the metrics on your dashboard.</p>
             </div>
         </CardContent>
       </Card>
