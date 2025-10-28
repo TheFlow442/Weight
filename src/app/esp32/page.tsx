@@ -1,4 +1,6 @@
 
+'use client';
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { firebaseConfig } from '@/firebase/config';
 import { Label } from '@/components/ui/label';
