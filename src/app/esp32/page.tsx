@@ -67,7 +67,7 @@ export default function ESP32Page() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Send /> Step 2: Sending Data to Firestore</CardTitle>
           <CardDescription>
-            Once you have the ID Token, use it to authorize `POST` requests to the Firestore REST API.
+            Once you have the ID Token, use it to authorize `POST` requests to the Firestore REST API. This is the "database URL" where your sensor readings will be stored.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
