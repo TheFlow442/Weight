@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -46,7 +46,6 @@ const isApiKeySet = process.env.NEXT_PUBLIC_IS_GEMINI_API_KEY_SET === 'true';
 export default function Page() {
   const { user, firestore } = useUser();
   const [metrics, setMetrics] = useState<DeriveMetricsOutput>(initialMetrics);
-  const [currentSensorData, setCurrentSensorData] = useState<DeriveMetricsInput | null>(null);
   const [loading, setLoading] = useState(true);
   const [isLive, setIsLive] = useState(false);
 
@@ -62,66 +61,65 @@ export default function Page() {
   const { data: espData, isLoading: isEspDataLoading } = useCollection(espDataQuery);
   const latestData = espData?.[0];
   
+  const currentSensorData: DeriveMetricsInput | null = useMemo(() => {
+    if (!latestData) return null;
+    return {
+      voltage: latestData.voltage,
+      current: latestData.current,
+      temperature: latestData.temperature,
+      ldr: latestData.ldr,
+    }
+  }, [latestData]);
+
   useEffect(() => {
     let isMounted = true;
     
     const getMetrics = async () => {
-      if (!latestData) {
-        if(isMounted) {
-          setMetrics(initialMetrics);
-          setCurrentSensorData(null);
-          setLoading(false);
-          setIsLive(false);
+      if (!currentSensorData) {
+        if (isMounted) {
+            setMetrics(initialMetrics);
+            setLoading(false);
+            setIsLive(false);
         }
         return;
       }
       
-      const sensorData: DeriveMetricsInput = {
-        voltage: latestData.voltage,
-        current: latestData.current,
-        temperature: latestData.temperature,
-        ldr: latestData.ldr,
-      };
-
       if (isMounted) {
-        setCurrentSensorData(sensorData);
-        setIsLive(false); // Reset live status before new fetch
         setLoading(true);
       }
 
       if (!isApiKeySet) {
         console.warn("Gemini API key not set. Using fallback metrics.");
         if (isMounted) {
-          const power = sensorData.voltage * sensorData.current;
+          const power = currentSensorData.voltage * currentSensorData.current;
           setMetrics({
             power: power,
-            batteryHealth: 85 + Math.random() * 10, // Simulate some value
-            batteryState: sensorData.current > 0 ? 'Charging' : 'Discharging',
+            batteryHealth: 85 + Math.random() * 10,
+            batteryState: currentSensorData.current > 0 ? 'Charging' : 'Discharging',
             timeToFull: '1h 30m',
-            solarIrradiance: (sensorData.ldr / 1023) * 1000,
+            solarIrradiance: (currentSensorData.ldr / 1023) * 1000,
             maintenanceAlerts: [],
           });
-          setIsLive(true); // Still "live" because it's from Firestore
+          setIsLive(true);
           setLoading(false);
         }
         return;
       }
       
       try {
-        const result = await deriveMetrics(sensorData);
+        const result = await deriveMetrics(currentSensorData);
         if (isMounted) {
           setMetrics(result);
-          setIsLive(true); // Set live status on successful fetch
+          setIsLive(true);
         }
       } catch (e: any) {
         console.error("Failed to derive metrics:", e);
         if (isMounted) {
-          // Fallback to basic calculated metrics on error
-          const power = sensorData.voltage * sensorData.current;
+          const power = currentSensorData.voltage * currentSensorData.current;
           setMetrics({
             ...initialMetrics,
             power,
-            solarIrradiance: (sensorData.ldr / 1023) * 1000,
+            solarIrradiance: (currentSensorData.ldr / 1023) * 1000,
           });
           setIsLive(true);
         }
@@ -132,19 +130,13 @@ export default function Page() {
       }
     };
 
-    // When isEspDataLoading is false, it means we have either received data or an error.
-    // We can then proceed to get the metrics.
-    if (!isEspDataLoading) {
-      getMetrics();
-    } else {
-      setLoading(true);
-    }
+    getMetrics();
 
     return () => {
       isMounted = false;
     };
     
-  }, [latestData, isEspDataLoading]); // Re-run when new data arrives or loading state changes
+  }, [currentSensorData]);
 
   const displayLoading = loading || isEspDataLoading;
 
@@ -156,7 +148,7 @@ export default function Page() {
           <div>
             <div className="flex items-center gap-4">
               <CardTitle className="text-2xl">Smart Solar Microgrid Management</CardTitle>
-              {isLive && (
+              {(isLive || !displayLoading) && latestData && (
                 <Badge variant="outline" className="border-green-400 bg-green-400/10 text-green-300">
                   <span className="relative flex h-2 w-2 mr-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
