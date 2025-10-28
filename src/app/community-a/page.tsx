@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import {
   Card,
   CardContent,
@@ -23,9 +23,8 @@ import { CommunityConsumptionGenerationChart } from '@/components/dashboard/comm
 import { Users, Zap, User, AlertTriangle, ArrowRight, Sun, Droplets } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import { useUser, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+
 
 const communityAlerts = [
     { id: 'alert-c1', title: 'High Load on NODE-A04', timestamp: '2:15 PM', level: 'warning' },
@@ -33,19 +32,32 @@ const communityAlerts = [
 ];
 
 export default function CommunityAPage() {
-  const { user, firestore } = useUser();
+  const [isLoading, setIsLoading] = useState(true);
+  const [latestData, setLatestData] = useState<any>(null);
+  const [chartData, setChartData] = useState<any[]>([]);
 
-  const espDataQuery = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return query(
-      collection(firestore, 'users', user.uid, 'esp32_data'),
-      orderBy('timestamp', 'desc')
-    );
-  }, [user, firestore]);
+  useEffect(() => {
+    setIsLoading(true);
+    const timer = setTimeout(() => {
+      const mockLatestData = {
+        voltage: 235.1,
+        current: 5.8,
+        ldr: 880,
+      };
+      setLatestData(mockLatestData);
 
-  const { data: espData, isLoading } = useCollection(espDataQuery);
+      const mockChartData = Array.from({ length: 7 }).map((_, i) => ({
+        day: new Date(Date.now() - i * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        consumption: 1.2 + Math.random() * 0.5,
+        generation: 4.5 + Math.random() * 1.5,
+      })).reverse();
+      setChartData(mockChartData);
+      
+      setIsLoading(false);
+    }, 1200);
 
-  const latestData = espData?.[0];
+    return () => clearTimeout(timer);
+  }, []);
 
   const communityNodes = useMemo(() => {
     if (!latestData) {
@@ -57,7 +69,6 @@ export default function CommunityAPage() {
         { id: 'NODE-A05', status: 'offline', load: 0.0, household: 'Jones' },
       ];
     }
-    // For now, let's simulate the load distribution based on the latest total current
     const totalLoad = latestData.current * latestData.voltage / 1000; // in kW
     return [
       { id: 'NODE-A01', status: 'online', load: totalLoad * 0.25, household: 'Smith' },
@@ -67,31 +78,6 @@ export default function CommunityAPage() {
       { id: 'NODE-A05', status: 'online', load: totalLoad * 0.20, household: 'Jones' },
     ];
   }, [latestData]);
-
-  const chartData = useMemo(() => {
-    if (!espData) return [];
-    // Aggregate data by day for the chart
-    const dailyData = espData.reduce((acc, doc) => {
-        if (!doc.timestamp) return acc;
-        const date = new Date(doc.timestamp.seconds * 1000).toLocaleDateString();
-        const power = (doc.voltage * doc.current) / 1000; // kW
-        
-        if (!acc[date]) {
-            acc[date] = { consumption: 0, generation: 0, count: 0 };
-        }
-        acc[date].consumption += power; // Assuming all current is consumption for now
-        acc[date].generation += (doc.ldr / 1023) * 5; // Simulating generation based on LDR
-        acc[date].count++;
-        
-        return acc;
-    }, {} as Record<string, { consumption: number; generation: number; count: number }>);
-
-    return Object.entries(dailyData).map(([day, values]) => ({
-        day: new Date(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        consumption: values.consumption / values.count, // Average consumption
-        generation: values.generation / values.count, // Average generation
-    })).reverse();
-  }, [espData]);
 
 
   const totalConsumption = communityNodes.reduce((acc, node) => acc + node.load, 0);
@@ -234,5 +220,3 @@ export default function CommunityAPage() {
     </div>
   );
 }
-
-    

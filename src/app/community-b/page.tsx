@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import {
   Card,
   CardContent,
@@ -23,8 +23,6 @@ import { CommunityConsumptionGenerationChart } from '@/components/dashboard/comm
 import { Users, Zap, User, AlertTriangle, ArrowRight, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import { useUser, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const communityAlerts = [
@@ -33,19 +31,33 @@ const communityAlerts = [
 ];
 
 export default function CommunityBPage() {
-  const { user, firestore } = useUser();
+  const [isLoading, setIsLoading] = useState(true);
+  const [latestData, setLatestData] = useState<any>(null);
+  const [chartData, setChartData] = useState<any[]>([]);
 
-  const espDataQuery = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return query(
-      collection(firestore, 'users', user.uid, 'esp32_data'),
-      orderBy('timestamp', 'desc')
-    );
-  }, [user, firestore]);
+  useEffect(() => {
+    setIsLoading(true);
+    const timer = setTimeout(() => {
+      const mockLatestData = {
+        voltage: 232.8,
+        current: 4.9,
+        ldr: 810,
+      };
+      setLatestData(mockLatestData);
 
-  const { data: espData, isLoading } = useCollection(espDataQuery);
+       const mockChartData = Array.from({ length: 7 }).map((_, i) => ({
+        day: new Date(Date.now() - i * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        consumption: 1.1 + Math.random() * 0.4,
+        generation: 4.2 + Math.random() * 1.2,
+      })).reverse();
+      setChartData(mockChartData);
 
-  const latestData = espData?.[0];
+      setIsLoading(false);
+    }, 1200);
+
+    return () => clearTimeout(timer);
+  }, []);
+
 
   const communityNodes = useMemo(() => {
     if (!latestData) {
@@ -61,35 +73,11 @@ export default function CommunityBPage() {
     return [
       { id: 'NODE-B01', status: 'online', load: totalLoad * 0.22, household: 'Davis' },
       { id: 'NODE-B02', status: 'offline', load: 0.0, household: 'Miller' },
-      { id: 'NODE-B03', status: 'online', load: 0.28, household: 'Wilson' },
-      { id: 'NODE-B04', status: 'online', load: 0.15, household: 'Moore' },
-      { id: 'NODE-B05', status: 'online', load: 0.20, household: 'Taylor' },
+      { id: 'NODE-B03', status: 'online', load: totalLoad * 0.28, household: 'Wilson' },
+      { id: 'NODE-B04', status: 'online', load: totalLoad * 0.15, household: 'Moore' },
+      { id: 'NODE-B05', status: 'online', load: totalLoad * 0.20, household: 'Taylor' },
     ];
   }, [latestData]);
-
-  const chartData = useMemo(() => {
-    if (!espData) return [];
-    const dailyData = espData.reduce((acc, doc) => {
-        if (!doc.timestamp) return acc;
-        const date = new Date(doc.timestamp.seconds * 1000).toLocaleDateString();
-        const power = (doc.voltage * doc.current) / 1000;
-        
-        if (!acc[date]) {
-            acc[date] = { consumption: 0, generation: 0, count: 0 };
-        }
-        acc[date].consumption += power;
-        acc[date].generation += (doc.ldr / 1023) * 4.5;
-        acc[date].count++;
-        
-        return acc;
-    }, {} as Record<string, { consumption: number; generation: number; count: number }>);
-
-    return Object.entries(dailyData).map(([day, values]) => ({
-        day: new Date(day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        consumption: values.consumption / values.count,
-        generation: values.generation / values.count,
-    })).reverse();
-  }, [espData]);
 
   const totalConsumption = communityNodes.reduce((acc, node) => acc + node.load, 0);
   const onlineNodes = communityNodes.filter(node => node.status === 'online').length;
@@ -231,5 +219,3 @@ export default function CommunityBPage() {
     </div>
   );
 }
-
-    
