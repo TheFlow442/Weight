@@ -11,7 +11,7 @@ export default function ESP32Page() {
   const projectId = firebaseConfig.projectId;
   const apiKey = firebaseConfig.apiKey;
   const firestoreEndpoint = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users/{userId}/esp32_data`;
-  const identityEndpoint = `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${apiKey}`;
+  const identityEndpoint = `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`;
 
   const payloadExample = `{
   "fields": {
@@ -37,17 +37,17 @@ export default function ESP32Page() {
 
       <Alert>
         <ShieldCheck className="h-4 w-4" />
-        <AlertTitle>Is this secure?</AlertTitle>
+        <AlertTitle>Secure by Default</AlertTitle>
         <AlertDescription>
-          Yes. The Web API Key is a public identifier, not a secret. Access to your data is protected by Firestore Security Rules, which require a user to be authenticated.
+          This method uses Firebase Anonymous Authentication. Your ESP32 gets a temporary, secure identity without needing a password. Data access is protected by Firestore Security Rules.
         </AlertDescription>
       </Alert>
       
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><KeyRound /> Step 1: Authentication</CardTitle>
+          <CardTitle className="flex items-center gap-2"><KeyRound /> Step 1: Anonymous Authentication</CardTitle>
           <CardDescription>
-            First, the ESP32 must authenticate as a user to get a temporary ID Token. This token acts as a secure key for sending data. It needs to be done once and then refreshed when it expires (usually after one hour).
+            First, the ESP32 must sign in anonymously to get a temporary ID Token and a unique User ID (`localId`). This token acts as a secure key for sending data and is valid for one hour.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -58,7 +58,7 @@ export default function ESP32Page() {
           <div className="space-y-2">
             <Label htmlFor="identity-endpoint">Authentication Endpoint URL</Label>
              <Input id="identity-endpoint" value={identityEndpoint} readOnly />
-             <p className="text-sm text-muted-foreground mt-2">Send a `POST` request to this URL with the user's email and password in the body to receive an ID Token.</p>
+             <p className="text-sm text-muted-foreground mt-2">Send an empty `POST` request to this URL. The response will contain the `idToken` and `localId` (which you will use as the `userId`).</p>
           </div>
         </CardContent>
       </Card>
@@ -79,7 +79,7 @@ export default function ESP32Page() {
              <div className="space-y-2">
                 <Label htmlFor="firestore-endpoint">Firestore REST API Endpoint URL</Label>
                 <Input id="firestore-endpoint" value={firestoreEndpoint} readOnly />
-                <p className="text-sm text-muted-foreground">Remember to replace `{'`{userId}`'}` with the actual user's ID.</p>
+                <p className="text-sm text-muted-foreground">Remember to replace `{'`{userId}`'}` with the `localId` you received in Step 1.</p>
             </div>
             <div className="space-y-2">
                 <Label>Example JSON Payload</Label>

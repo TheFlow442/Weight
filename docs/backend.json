@@ -70,7 +70,6 @@
   },
   "auth": {
     "providers": [
-      "password",
       "anonymous"
     ]
   },
@@ -116,5 +115,3 @@
     "reasoning": "The Firestore data structure is designed to ensure authorization independence, clarity, and scalability. User data is stored under `/users/{userId}`.  ESP32 data is stored under `/users/{userId}/esp32_data/{esp32DataId}`. This structure maintains a clear ownership model.  Authorization independence is achieved because access to the `esp32_data` subcollection is solely dependent on the `userId` in the path, eliminating the need for `get()` calls to parent documents.  This approach fully supports the required QAPs, making list operations secure and efficient, as access control can be enforced directly on the path."
   }
 }
-
-    
