@@ -64,6 +64,8 @@ export default function Page() {
     
     if (!isLoading && liveData && liveData.length > 0) {
       setSensorData(liveData[0]);
+    } else if (!isLoading && (!liveData || liveData.length === 0)) {
+      setSensorData(null); // Ensure sensorData is null if no live data
     }
   }, [liveData, isLiveDataLoading, isUserLoading]);
 
@@ -87,7 +89,8 @@ export default function Page() {
     if (!loading && !sensorData) {
       const generatePlaceholderMetrics = () => {
         const voltage = 225 + Math.random() * 20; // 225V - 245V
-        const current = (Math.random() > 0.5) ? (4 + Math.random() * 2) : -(1 + Math.random() * 4); // Simulates charging/discharging
+        // Simulate both charging (positive) and discharging (negative)
+        const current = (Math.random() > 0.5) ? (4 + Math.random() * 2) : -(1 + Math.random() * 4);
         const temperature = 20 + Math.random() * 15; // 20°C - 35°C
         const ldr = 400 + Math.random() * 600; // Simulates varying daylight
         const placeholderInput: DeriveMetricsInput = { voltage, current, temperature, ldr };
@@ -117,7 +120,7 @@ export default function Page() {
           <div>
             <div className="flex items-center gap-4">
               <CardTitle className="text-2xl">Smart Solar Microgrid Management</CardTitle>
-              {!loading && (
+              {!!sensorData && (
                 <Badge variant="outline" className="border-green-400 bg-green-400/10 text-green-300">
                   <span className="relative flex h-2 w-2 mr-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
@@ -146,7 +149,7 @@ export default function Page() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData ? sensorData.voltage.toFixed(1) : metrics.power / (metrics.batteryState === 'Discharging' ? -4.5 : 5.5)} V</div>}
+            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData ? sensorData.voltage.toFixed(1) : (metrics.power / (metrics.batteryState === 'Charging' ? 5.5 : -4.5)).toFixed(1)} V</div>}
           </CardContent>
         </Card>
         <Card>
@@ -155,7 +158,7 @@ export default function Page() {
             <Zap className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData ? sensorData.current.toFixed(1) : (metrics.batteryState === 'Discharging' ? -4.5 : 5.5)} A</div>}
+            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData ? sensorData.current.toFixed(1) : (metrics.batteryState === 'Charging' ? 5.5 : -4.5).toFixed(1)} A</div>}
           </CardContent>
         </Card>
         <Card>
