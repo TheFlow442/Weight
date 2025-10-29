@@ -45,6 +45,7 @@ export default function Page() {
   const [metrics, setMetrics] = useState<DeriveMetricsOutput | null>(null);
   const [sensorData, setSensorData] = useState<SensorData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [placeholderInput, setPlaceholderInput] = useState<DeriveMetricsInput | null>(null);
 
   // Memoize the query to prevent re-renders
   const esp32DataQuery = useMemoFirebase(() => {
@@ -70,46 +71,50 @@ export default function Page() {
   }, [liveData, isLiveDataLoading, isUserLoading]);
 
   useEffect(() => {
-    // If there is live data, use it to derive metrics
+    let input: DeriveMetricsInput | null = null;
+    
     if (sensorData) {
-      const input: DeriveMetricsInput = {
+      // If there is live data, use it to derive metrics
+      input = {
         voltage: sensorData.voltage,
         current: sensorData.current,
         temperature: sensorData.temperature,
         ldr: sensorData.ldr,
       };
-      
+    } else if (placeholderInput) {
+      // If we are in placeholder mode, use the placeholder input
+      input = placeholderInput;
+    }
+
+    if (input) {
       deriveMetrics(input)
         .then(setMetrics)
         .catch(console.error);
-        return; // Exit if we have live data
     }
+  }, [sensorData, placeholderInput]);
 
+  useEffect(() => {
     // If there's no live data and we are done loading, start placeholder interval
     if (!loading && !sensorData) {
-      const generatePlaceholderMetrics = () => {
+      const generatePlaceholderInput = () => {
         const voltage = 225 + Math.random() * 20; // 225V - 245V
         // Simulate both charging (positive) and discharging (negative)
         const current = (Math.random() > 0.5) ? (4 + Math.random() * 2) : -(1 + Math.random() * 4);
         const temperature = 20 + Math.random() * 15; // 20°C - 35°C
         const ldr = 400 + Math.random() * 600; // Simulates varying daylight
-        const placeholderInput: DeriveMetricsInput = { voltage, current, temperature, ldr };
-        
-        deriveMetrics(placeholderInput)
-            .then(setMetrics)
-            .catch(console.error);
+        setPlaceholderInput({ voltage, current, temperature, ldr });
       };
 
       // Generate initial metrics
-      generatePlaceholderMetrics();
+      generatePlaceholderInput();
       
       // Set up an interval to update metrics every 5 seconds
-      const intervalId = setInterval(generatePlaceholderMetrics, 5000);
+      const intervalId = setInterval(generatePlaceholderInput, 5000);
 
       // Clean up the interval on component unmount
       return () => clearInterval(intervalId);
     }
-  }, [sensorData, loading]);
+  }, [loading, sensorData]);
 
 
   return (
@@ -149,7 +154,7 @@ export default function Page() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData ? sensorData.voltage.toFixed(1) : (metrics.power / (metrics.batteryState === 'Charging' ? 5.5 : -4.5)).toFixed(1)} V</div>}
+            {loading || (!sensorData && !placeholderInput) ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{(sensorData?.voltage || placeholderInput?.voltage || 0).toFixed(1)} V</div>}
           </CardContent>
         </Card>
         <Card>
@@ -158,7 +163,7 @@ export default function Page() {
             <Zap className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData ? sensorData.current.toFixed(1) : (metrics.batteryState === 'Charging' ? 5.5 : -4.5).toFixed(1)} A</div>}
+             {loading || (!sensorData && !placeholderInput) ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{(sensorData?.current || placeholderInput?.current || 0).toFixed(1)} A</div>}
           </CardContent>
         </Card>
         <Card>
@@ -176,7 +181,7 @@ export default function Page() {
             <Thermometer className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-             {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData ? sensorData.temperature.toFixed(1) : '25.0'} °C</div>}
+             {loading || (!sensorData && !placeholderInput) ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{(sensorData?.temperature || placeholderInput?.temperature || 0).toFixed(1)} °C</div>}
           </CardContent>
         </Card>
         <Card>

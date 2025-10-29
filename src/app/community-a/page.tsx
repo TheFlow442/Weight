@@ -20,10 +20,11 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CommunityConsumptionGenerationChart } from '@/components/dashboard/community-consumption-generation-chart';
-import { Users, Zap, User, AlertTriangle, ArrowRight, Sun, Droplets } from 'lucide-react';
+import { Users, Zap, User, AlertTriangle, ArrowRight, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
+import { deriveMetrics, DeriveMetricsInput, DeriveMetricsOutput } from '@/ai/flows/derive-metrics-flow';
 
 
 const communityAlerts = [
@@ -33,45 +34,51 @@ const communityAlerts = [
 
 export default function CommunityAPage() {
   const [isLoading, setIsLoading] = useState(true);
-  const [latestData, setLatestData] = useState<any>(null);
+  const [metrics, setMetrics] = useState<DeriveMetricsOutput | null>(null);
+  const [placeholderInput, setPlaceholderInput] = useState<DeriveMetricsInput | null>(null);
   const [chartData, setChartData] = useState<any[]>([]);
 
   useEffect(() => {
-    const generateMockData = () => {
-      const mockLatestData = {
-        voltage: 230 + Math.random() * 15,
-        current: 5 + Math.random() * 2,
-        ldr: 800 + Math.random() * 223,
-      };
-      setLatestData(mockLatestData);
+    if (placeholderInput) {
+       deriveMetrics(placeholderInput)
+        .then(setMetrics)
+        .catch(console.error)
+        .finally(() => setIsLoading(false));
+    }
+  }, [placeholderInput]);
 
+  useEffect(() => {
+    const generatePlaceholderData = () => {
+      // Community A specific data simulation
+      const voltage = 230 + Math.random() * 15;
+      const current = 5 + Math.random() * 2;
+      const ldr = 800 + Math.random() * 223;
+      setPlaceholderInput({ voltage, current, ldr, temperature: 25 + Math.random() * 5 });
+      
       const mockChartData = Array.from({ length: 7 }).map((_, i) => ({
         day: new Date(Date.now() - i * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
         consumption: 1.2 + Math.random() * 0.5,
         generation: 4.5 + Math.random() * 1.5,
       })).reverse();
       setChartData(mockChartData);
-      
-      if (isLoading) setIsLoading(false);
     };
 
-    generateMockData(); // Initial data load
-    const intervalId = setInterval(generateMockData, 5000); // Refresh data every 5 seconds
+    generatePlaceholderData(); // Initial data load
+    const intervalId = setInterval(generatePlaceholderData, 5000); // Refresh data every 5 seconds
 
     return () => clearInterval(intervalId); // Cleanup on unmount
-  }, [isLoading]);
+  }, []);
 
   const communityNodes = useMemo(() => {
-    if (!latestData) {
-      return [
-        { id: 'NODE-A01', status: 'offline', load: 0.0, household: 'Smith' },
-        { id: 'NODE-A02', status: 'offline', load: 0.0, household: 'Johnson' },
-        { id: 'NODE-A03', status: 'offline', load: 0.0, household: 'Williams' },
-        { id: 'NODE-A04', status: 'offline', load: 0.0, household: 'Brown' },
-        { id: 'NODE-A05', status: 'offline', load: 0.0, household: 'Jones' },
-      ];
+    if (!metrics) {
+       return Array.from({ length: 5 }).map((_, i) => ({
+        id: `NODE-A0${i + 1}`,
+        status: 'offline',
+        load: 0.0,
+        household: ['Smith', 'Johnson', 'Williams', 'Brown', 'Jones'][i],
+      }));
     }
-    const totalLoad = latestData.current * latestData.voltage / 1000; // in kW
+    const totalLoad = metrics.power / 1000; // in kW
     return [
       { id: 'NODE-A01', status: 'online', load: totalLoad * 0.25, household: 'Smith' },
       { id: 'NODE-A02', status: 'online', load: totalLoad * 0.20, household: 'Johnson' },
@@ -79,7 +86,7 @@ export default function CommunityAPage() {
       { id: 'NODE-A04', status: 'online', load: totalLoad * 0.35, household: 'Brown' },
       { id: 'NODE-A05', status: 'online', load: totalLoad * 0.20, household: 'Jones' },
     ];
-  }, [latestData]);
+  }, [metrics]);
 
 
   const totalConsumption = communityNodes.reduce((acc, node) => acc + node.load, 0);
@@ -126,7 +133,7 @@ export default function CommunityAPage() {
                 <Sun className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-                {isLoading || !latestData ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{(latestData.ldr / 1023 * 1000).toFixed(0)} <span className='text-lg'>W/m²</span></div>}
+                {isLoading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.solarIrradiance.toFixed(0)} <span className='text-lg'>W/m²</span></div>}
                  <p className="text-xs text-muted-foreground">Based on LDR sensor</p>
             </CardContent>
         </Card>

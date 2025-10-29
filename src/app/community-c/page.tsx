@@ -24,6 +24,7 @@ import { Users, Zap, User, AlertTriangle, ArrowRight, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
+import { deriveMetrics, DeriveMetricsInput, DeriveMetricsOutput } from '@/ai/flows/derive-metrics-flow';
 
 const communityAlerts = [
     { id: 'alert-c5', title: 'Frequency Fluctuation', timestamp: '9:05 AM', level: 'warning' },
@@ -32,17 +33,26 @@ const communityAlerts = [
 
 export default function CommunityCPage() {
   const [isLoading, setIsLoading] = useState(true);
-  const [latestData, setLatestData] = useState<any>(null);
+  const [metrics, setMetrics] = useState<DeriveMetricsOutput | null>(null);
+  const [placeholderInput, setPlaceholderInput] = useState<DeriveMetricsInput | null>(null);
   const [chartData, setChartData] = useState<any[]>([]);
 
+ useEffect(() => {
+    if (placeholderInput) {
+       deriveMetrics(placeholderInput)
+        .then(setMetrics)
+        .catch(console.error)
+        .finally(() => setIsLoading(false));
+    }
+  }, [placeholderInput]);
+
   useEffect(() => {
-    const generateMockData = () => {
-      const mockLatestData = {
-        voltage: 235 + Math.random() * 10,
-        current: 5.0 + Math.random() * 1.5,
-        ldr: 850 + Math.random() * 170,
-      };
-      setLatestData(mockLatestData);
+    const generatePlaceholderData = () => {
+      // Community C specific data simulation
+      const voltage = 235 + Math.random() * 10;
+      const current = 5.0 + Math.random() * 1.5;
+      const ldr = 850 + Math.random() * 170;
+      setPlaceholderInput({ voltage, current, ldr, temperature: 24 + Math.random() * 6 });
 
       const mockChartData = Array.from({ length: 7 }).map((_, i) => ({
         day: new Date(Date.now() - i * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
@@ -50,27 +60,24 @@ export default function CommunityCPage() {
         generation: 4.8 + Math.random() * 1.0,
       })).reverse();
       setChartData(mockChartData);
-
-      if(isLoading) setIsLoading(false);
     };
 
-    generateMockData(); // Initial data load
-    const intervalId = setInterval(generateMockData, 5000); // Refresh data every 5 seconds
+    generatePlaceholderData(); // Initial data load
+    const intervalId = setInterval(generatePlaceholderData, 5000); // Refresh data every 5 seconds
 
     return () => clearInterval(intervalId); // Cleanup on unmount
-  }, [isLoading]);
+  }, []);
 
   const communityNodes = useMemo(() => {
-    if (!latestData) {
-      return [
-        { id: 'NODE-C01', status: 'offline', load: 0.0, household: 'Anderson' },
-        { id: 'NODE-C02', status: 'offline', load: 0.0, household: 'Thomas' },
-        { id: 'NODE-C03', status: 'offline', load: 0.0, household: 'Jackson' },
-        { id: 'NODE-C04', status: 'offline', load: 0.0, household: 'White' },
-        { id: 'NODE-C05', status: 'offline', load: 0.0, household: 'Harris' },
-      ];
+    if (!metrics) {
+      return Array.from({ length: 5 }).map((_, i) => ({
+        id: `NODE-C0${i + 1}`,
+        status: 'offline',
+        load: 0.0,
+        household: ['Anderson', 'Thomas', 'Jackson', 'White', 'Harris'][i],
+      }));
     }
-    const totalLoad = latestData.current * latestData.voltage / 1000; // in kW
+    const totalLoad = metrics.power / 1000; // in kW
     return [
       { id: 'NODE-C01', status: 'online', load: totalLoad * 0.20, household: 'Anderson' },
       { id: 'NODE-C02', status: 'online', load: totalLoad * 0.18, household: 'Thomas' },
@@ -78,7 +85,7 @@ export default function CommunityCPage() {
       { id: 'NODE-C04', status: 'offline', load: 0.0, household: 'White' },
       { id: 'NODE-C05', status: 'online', load: totalLoad * 0.24, household: 'Harris' },
     ];
-  }, [latestData]);
+  }, [metrics]);
 
   const totalConsumption = communityNodes.reduce((acc, node) => acc + node.load, 0);
   const onlineNodes = communityNodes.filter(node => node.status === 'online').length;
@@ -124,7 +131,7 @@ export default function CommunityCPage() {
                 <Sun className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-                {isLoading || !latestData ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{(latestData.ldr / 1023 * 1000).toFixed(0)} <span className='text-lg'>W/m²</span></div>}
+                {isLoading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.solarIrradiance.toFixed(0)} <span className='text-lg'>W/m²</span></div>}
                  <p className="text-xs text-muted-foreground">Based on LDR sensor</p>
             </CardContent>
         </Card>
