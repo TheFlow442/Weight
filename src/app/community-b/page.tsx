@@ -36,12 +36,11 @@ export default function CommunityBPage() {
   const [chartData, setChartData] = useState<any[]>([]);
 
   useEffect(() => {
-    setIsLoading(true);
-    const timer = setTimeout(() => {
+    const generateMockData = () => {
       const mockLatestData = {
-        voltage: 232.8,
-        current: 4.9,
-        ldr: 810,
+        voltage: 230 + Math.random() * 15,
+        current: 4.5 + Math.random() * 1.5,
+        ldr: 750 + Math.random() * 250,
       };
       setLatestData(mockLatestData);
 
@@ -52,11 +51,14 @@ export default function CommunityBPage() {
       })).reverse();
       setChartData(mockChartData);
 
-      setIsLoading(false);
-    }, 1200);
+      if (isLoading) setIsLoading(false);
+    };
 
-    return () => clearTimeout(timer);
-  }, []);
+    generateMockData(); // Initial data load
+    const intervalId = setInterval(generateMockData, 5000); // Refresh data every 5 seconds
+
+    return () => clearInterval(intervalId); // Cleanup on unmount
+  }, [isLoading]);
 
 
   const communityNodes = useMemo(() => {

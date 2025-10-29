@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -30,6 +31,7 @@ import { deriveMetrics, DeriveMetricsInput, DeriveMetricsOutput } from '@/ai/flo
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 
 interface SensorData {
+  id: string;
   voltage: number;
   current: number;
   temperature: number;
@@ -57,22 +59,16 @@ export default function Page() {
   const { data: liveData, isLoading: isLiveDataLoading } = useCollection<SensorData>(esp32DataQuery);
 
   useEffect(() => {
-    const hasData = liveData && liveData.length > 0;
     const isLoading = isUserLoading || isLiveDataLoading;
-
     setLoading(isLoading);
-
-    if (!isLoading && hasData) {
+    
+    if (!isLoading && liveData && liveData.length > 0) {
       setSensorData(liveData[0]);
-    } else if (!isLoading && !hasData) {
-      // If there's no data, you can either show a "no data" message
-      // or use placeholder data for demonstration purposes.
-      // For now, we'll just clear the sensor data.
-      setSensorData(null);
     }
   }, [liveData, isLiveDataLoading, isUserLoading]);
 
   useEffect(() => {
+    // If there is live data, use it to derive metrics
     if (sensorData) {
       const input: DeriveMetricsInput = {
         voltage: sensorData.voltage,
@@ -84,19 +80,33 @@ export default function Page() {
       deriveMetrics(input)
         .then(setMetrics)
         .catch(console.error);
-    } else {
-        // When there is no sensor data, we can create placeholder metrics
-        const voltage = 230 + Math.random() * 10;
-        const current = 4 + Math.random() * 2;
-        const temperature = 25 + Math.random() * 10;
-        const ldr = 700 + Math.random() * 300;
+        return; // Exit if we have live data
+    }
+
+    // If there's no live data and we are done loading, start placeholder interval
+    if (!loading && !sensorData) {
+      const generatePlaceholderMetrics = () => {
+        const voltage = 225 + Math.random() * 20; // 225V - 245V
+        const current = (Math.random() > 0.5) ? (4 + Math.random() * 2) : -(1 + Math.random() * 4); // Simulates charging/discharging
+        const temperature = 20 + Math.random() * 15; // 20°C - 35°C
+        const ldr = 400 + Math.random() * 600; // Simulates varying daylight
         const placeholderInput: DeriveMetricsInput = { voltage, current, temperature, ldr };
         
         deriveMetrics(placeholderInput)
             .then(setMetrics)
             .catch(console.error);
+      };
+
+      // Generate initial metrics
+      generatePlaceholderMetrics();
+      
+      // Set up an interval to update metrics every 5 seconds
+      const intervalId = setInterval(generatePlaceholderMetrics, 5000);
+
+      // Clean up the interval on component unmount
+      return () => clearInterval(intervalId);
     }
-  }, [sensorData]);
+  }, [sensorData, loading]);
 
 
   return (
@@ -136,7 +146,7 @@ export default function Page() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.power / (metrics.batteryState === 'Discharging' ? -0.5 : 5.5)} V</div>}
+            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData ? sensorData.voltage.toFixed(1) : metrics.power / (metrics.batteryState === 'Discharging' ? -4.5 : 5.5)} V</div>}
           </CardContent>
         </Card>
         <Card>
@@ -145,7 +155,7 @@ export default function Page() {
             <Zap className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.batteryState === 'Discharging' ? -5.5 : 5.5} A</div>}
+            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData ? sensorData.current.toFixed(1) : (metrics.batteryState === 'Discharging' ? -4.5 : 5.5)} A</div>}
           </CardContent>
         </Card>
         <Card>
@@ -163,7 +173,7 @@ export default function Page() {
             <Thermometer className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-             {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{25.0} °C</div>}
+             {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{sensorData ? sensorData.temperature.toFixed(1) : '25.0'} °C</div>}
           </CardContent>
         </Card>
         <Card>
@@ -194,6 +204,16 @@ export default function Page() {
           <CardContent>
             {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.solarIrradiance.toFixed(0)} <span className='text-lg'>W/m²</span></div>}
             <p className="text-xs text-muted-foreground">Insolation level</p>
+          </CardContent>
+        </Card>
+         <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Alerts</CardTitle>
+            <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            {loading || !metrics ? <Skeleton className="h-8 w-24" /> : <div className="text-2xl font-bold">{metrics.maintenanceAlerts.length}</div>}
+            <p className="text-xs text-muted-foreground">Active maintenance alerts</p>
           </CardContent>
         </Card>
       </div>
@@ -233,7 +253,7 @@ export default function Page() {
           <CardContent className="space-y-4">
              {loading || !metrics ? (
               Array.from({ length: 2 }).map((_, index) => (
-                <div key={index} className="flex items-center justify-between p-3 rounded-lg bg-card border">
+                <div key={`alert-skeleton-${index}`} className="flex items-center justify-between p-3 rounded-lg bg-card border">
                   <div className="flex items-center gap-3">
                     <Skeleton className="h-5 w-5 rounded-full" />
                     <div className='space-y-2'>
