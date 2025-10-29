@@ -63,6 +63,22 @@ const deriveMetricsPrompt = ai.definePrompt({
     `,
 });
 
+function getFallbackMetrics(input: DeriveMetricsInput): DeriveMetricsOutput {
+  const power = input.voltage * input.current;
+  const batteryState = power > 0 ? 'Charging' : power < 0 ? 'Discharging' : 'Idle';
+  const batteryHealth = Math.max(0, 100 - Math.abs(input.temperature - 20) * 2); // Simple health calc
+  const solarIrradiance = Math.round((input.ldr / 1023) * 1000);
+  
+  return {
+    power: power,
+    batteryHealth: batteryHealth,
+    batteryState: batteryState,
+    timeToFull: '--',
+    solarIrradiance: solarIrradiance,
+    maintenanceAlerts: [],
+  };
+}
+
 const deriveMetricsFlow = ai.defineFlow(
   {
     name: 'deriveMetricsFlow',
@@ -70,6 +86,12 @@ const deriveMetricsFlow = ai.defineFlow(
     outputSchema: DeriveMetricsOutputSchema,
   },
   async (input) => {
+    // Check if the API key is set. If not, return deterministic fallbacks.
+    if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === 'YOUR_API_KEY_HERE') {
+      console.warn("GEMINI_API_KEY is not set. Returning fallback metrics without calling AI.");
+      return getFallbackMetrics(input);
+    }
+    
     // Calculate power deterministically.
     const power = input.voltage * input.current;
     
